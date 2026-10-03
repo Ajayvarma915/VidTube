@@ -1,11 +1,10 @@
-import { asyncHandler } from "../utils/asyncHandler";
-import { ApiError } from "../utils/ApiError";
-import { Video } from "../models/video.models";
-import { ApiResponse } from "../utils/ApiResponse";
-import { Video } from "../models/video.models";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiError } from "../utils/ApiError.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { Video } from "../models/video.models.js";
 import mongoose from "mongoose";
-import { Subscription } from "../models/subscription.models";
-import { Like } from "../models/like.models";
+import { Subscription } from "../models/subscription.models.js";
+import { Like } from "../models/like.models.js";
 
 const getChannelStats=asyncHandler(async (req,res)=>{
     const userId=req.user._id;

@@ -12,12 +12,12 @@ const likeSchema=new Schema(
         },
         likedBy:{
             type:Schema.Types.ObjectId,
-            ref:"Tweet"
+            ref:"User",
+            required: true
         },
         tweet:{
             type:Schema.Types.ObjectId,
-            ref:"User",
-            required: true
+            ref:"Tweet"
         }
     },
     {

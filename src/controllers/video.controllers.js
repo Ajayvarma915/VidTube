@@ -3,23 +3,33 @@ import { ApiError } from "../utils/ApiError.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { Video } from "../models/video.models.js";
 import { User } from "../models/user.models.js";
-import mongoose from "mongoose";
+import mongoose,{isValidObjectId} from "mongoose";
 import { deleteFromCloudinary, uploadOnCloudinary } from "../utils/cloudinary.js";
 
 const getVideoInfo=asyncHandler(async (req,res)=>{
-    const {videoId}=req.body || req.params;
+    const {videoId}=req.params;
+
+    if(!isValidObjectId(videoId)){
+        throw new ApiError(400,"Invalid video Id");
+    }
 
     const video=await Video.findById(videoId);
 
-    if(!video){
+    //an unpublished video is visible to its owner only
+    if(!video || (!video.isPublished && video.owner.toString()!==req.user._id.toString())){
         throw new ApiError(404,"video doesn't exists with the video Id");
     }
+
+    //opening a video counts a view and adds it to the viewer's watch history
+    await Video.updateOne({_id:video._id},{$inc:{views:1}});
+    await User.updateOne({_id:req.user._id},{$addToSet:{watchHistory:video._id}});
+    video.views+=1;
 
     return res.status(200).json(new ApiResponse(200,video,"video info fetched successfully"));
 })
 
 const getVideoOwnerInfo=asyncHandler(async (req,res)=>{
-    const {videoId}=req.body || req.params;
+    const {videoId}=req.params;
 
     const video=await Video.aggregate([
         {
@@ -55,6 +65,8 @@ const getVideoOwnerInfo=asyncHandler(async (req,res)=>{
     return res.status(200).json(new ApiResponse(200,video[0],"Video owner info fetched successfully"))
 })
 
+const SORTABLE_FIELDS=['createdAt','views','duration','title']
+
 const getAllVideos=asyncHandler(async (req,res)=>{
     const {page=1,limit=10,query,sortBy='createdAt',sortType='desc',userId}=req.query;
 
@@ -63,15 +75,22 @@ const getAllVideos=asyncHandler(async (req,res)=>{
     }
 
     if(userId){
+        if(!isValidObjectId(userId)){
+            throw new ApiError(400,"Invalid user Id");
+        }
         matchConditions.owner=new mongoose.Types.ObjectId(userId);
     }
 
     if(query){
+        //escaped, so the search text is matched literally and cannot run as a pattern
+        const text=String(query).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
         matchConditions.$or=[
-            {title:{ $regex: query, $options:1}},
-            {description:{$regex: query, $options:1}}
+            {title:{ $regex: text, $options:'i'}},
+            {description:{$regex: text, $options:'i'}}
         ];
     }
+
+    const sortField=SORTABLE_FIELDS.includes(sortBy) ? sortBy : 'createdAt';
 
     const pipeline=[
         {
@@ -101,14 +120,14 @@ const getAllVideos=asyncHandler(async (req,res)=>{
         },
         {
             $sort:{
-                [sortBy]:sortType==='desc'?-1:1
+                [sortField]:sortType==='desc'?-1:1
             }
         }
     ];
 
     const options= {
-        page: parseInt(page,10),
-        limit: parseInt(limit,10),
+        page: Math.max(parseInt(page,10) || 1, 1),
+        limit: Math.min(Math.max(parseInt(limit,10) || 10, 1), 50),
         customLabels:{
             totalDocs: 'totalVideos',
             docs: 'videos'
@@ -123,7 +142,7 @@ const getAllVideos=asyncHandler(async (req,res)=>{
 const publishVideo=asyncHandler(async (req,res)=>{
     const {title,description}= req.body;
 
-    if([title,description].some((field)=>field.trim()==="")){
+    if([title,description].some((field)=>!field?.trim())){
         throw new ApiError(400,"Title and Description are required!!!");
     }
 
@@ -139,20 +158,21 @@ const publishVideo=asyncHandler(async (req,res)=>{
     }
 
     const videoUpload=await uploadOnCloudinary(videoLocalPath);
-    const thumbnailUpload=await uploadOnCloudinary(thumbnailLocalUpload);
-
-    if(!videoUpload?.url){
+    if(!videoUpload){
         throw new ApiError(500,"Error while uploading video to cloudinary");
     }
-    if(!thumbnailUpload?.url){
-        throw new ApiError(500,"Error while uploading video to cloudinary");
+
+    const thumbnailUpload=await uploadOnCloudinary(thumbnailLocalUpload);
+    if(!thumbnailUpload){
+        await deleteFromCloudinary(videoUpload.public_id,'video');
+        throw new ApiError(500,"Error while uploading thumbnail to cloudinary");
     }
 
     const video=await Video.create({
         title,
         description,
-        videoFile: videoUpload.url,
-        thumbnail: thumbnailUpload.url,
+        videoFile: videoUpload.secure_url,
+        thumbnail: thumbnailUpload.secure_url,
         duration: videoUpload.duration,
         owner: req.user._id,
         isPublished:true
@@ -164,7 +184,7 @@ const publishVideo=asyncHandler(async (req,res)=>{
         throw new ApiError(500,"Something went wrong while saving the video to the database");
     }
 
-    return res.status(201).json(new ApiResponse(200,uploadedVideo,"video published successfully"));
+    return res.status(201).json(new ApiResponse(201,uploadedVideo,"video published successfully"));
 })
  
 const updateVideo=asyncHandler(async (req,res)=>{
@@ -174,6 +194,10 @@ const updateVideo=asyncHandler(async (req,res)=>{
 
     if(!title && !description && !thumbnailLocalPath){
         throw new ApiError(400,"Please provide atleast one field to update");
+    }
+
+    if(!isValidObjectId(videoId)){
+        throw new ApiError(400,"Invalid video Id");
     }
 
     const video= await Video.findById(videoId);
@@ -190,10 +214,10 @@ const updateVideo=asyncHandler(async (req,res)=>{
 
     if(thumbnailLocalPath){
         const thumbnailUpload=await uploadOnCloudinary(thumbnailLocalPath);
-        if(!thumbnailUpload?.url){
+        if(!thumbnailUpload?.secure_url){
             throw new ApiError(500,"Error while uploading new thumbnail");
         }
-        thumbnailUrl=thumbnailUpload.url;
+        thumbnailUrl=thumbnailUpload.secure_url;
 
         const oldThumbnailPublicId=video.thumbnail.split('/').pop().split('.')[0];
 
@@ -209,7 +233,7 @@ const updateVideo=asyncHandler(async (req,res)=>{
             }
         },
         {
-            new:true
+            returnDocument:'after'
         }
     );
 
@@ -218,6 +242,10 @@ const updateVideo=asyncHandler(async (req,res)=>{
 
 const deleteVideo=asyncHandler(async (req,res)=>{
     const {videoId}=req.params;
+
+    if(!isValidObjectId(videoId)){
+        throw new ApiError(400,"Invalid video Id");
+    }
 
     const video=await Video.findById(videoId);
 
@@ -232,7 +260,7 @@ const deleteVideo=asyncHandler(async (req,res)=>{
     const videoPublicId=video.videoFile.split('/').pop().split('.')[0]
     const thumbnailPublicId=video.thumbnail.split('/').pop().split('.')[0]
 
-    await deleteFromCloudinary(videoPublicId);
+    await deleteFromCloudinary(videoPublicId,'video');
     await deleteFromCloudinary(thumbnailPublicId);
 
     await Video.findByIdAndDelete(videoId);

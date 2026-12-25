@@ -1,24 +1,26 @@
-import { ApiError } from "../utils/ApiError";
-import { ApiResponse } from "../utils/ApiResponse";
-import { asyncHandler } from "../utils/asyncHandler";
-import { Comment } from "../models/comment.models";
+import { ApiError } from "../utils/ApiError.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { Comment } from "../models/comment.models.js";
+import { Video } from "../models/video.models.js";
+import { Tweet } from "../models/tweet.models.js";
 import mongoose,{isValidObjectId} from "mongoose";
 
 const addVideoComment=asyncHandler(async (req,res)=>{
     const {videoId}=req.params;
     const {content}=req.body;
 
-    if(!content || content.trim==="") {
+    if(!content?.trim()) {
         throw new ApiError(400,"Content is required");
     }
 
-    if(!videoId){
-        throw new ApiError(400,"videoId is required to comment");
+    if(!isValidObjectId(videoId) || !(await Video.exists({_id:videoId}))){
+        throw new ApiError(404,"Video not found");
     }
 
     const comment=await Comment.create({
         content:content.trim(),
-        video:videoId || null,
+        video:videoId,
         owner: req.user?._id
     });
 
@@ -30,17 +32,17 @@ const addTweetComment=asyncHandler(async (req,res)=>{
     const {tweetId}=req.params;
     const {content}=req.body;
 
-    if(!content || content.trim==="") {
+    if(!content?.trim()) {
         throw new ApiError(400,"Content is required");
     }
 
-    if(!tweetId){
-        throw new ApiError(400,"videoId is required to comment");
+    if(!isValidObjectId(tweetId) || !(await Tweet.exists({_id:tweetId}))){
+        throw new ApiError(404,"Tweet not found");
     }
 
     const comment=await Comment.create({
         content:content.trim(),
-        tweet:tweetId || null,
+        tweet:tweetId,
         owner: req.user?._id
     });
 
@@ -51,6 +53,14 @@ const addTweetComment=asyncHandler(async (req,res)=>{
 const updateVideoComment=asyncHandler(async (req,res)=>{
     const {commentId}=req.params;
     const {content}=req.body;
+
+    if(!content?.trim()) {
+        throw new ApiError(400,"Content is required");
+    }
+
+    if(!isValidObjectId(commentId)){
+        throw new ApiError(400,"Invalid comment Id");
+    }
 
     const comment=await Comment.findById(commentId);
 
@@ -70,7 +80,7 @@ const updateVideoComment=asyncHandler(async (req,res)=>{
             }
         },
         {
-            new:true
+            returnDocument:'after'
         }
     )
 
@@ -79,7 +89,11 @@ const updateVideoComment=asyncHandler(async (req,res)=>{
 
 const deleteComment=asyncHandler(async (req,res)=>{
     const {commentId}=req.params;
-    
+
+    if(!isValidObjectId(commentId)){
+        throw new ApiError(400,"Invalid comment Id");
+    }
+
     const comment=await Comment.findById(commentId);
 
     if(!comment){
@@ -103,7 +117,7 @@ const getVideoComments=asyncHandler(async (req,res)=>{
         throw new ApiError(400,"Invalid video Id");
     }
 
-    const allVideoComments=await Comment.aggregate([
+    const allVideoComments=Comment.aggregate([
         {
             $match:{
                 video:new mongoose.Types.ObjectId(videoId)
@@ -139,7 +153,7 @@ const getVideoComments=asyncHandler(async (req,res)=>{
 
     const options={
         page:parseInt(page,10),
-        limit:parseInt(page,10)
+        limit:parseInt(limit,10)
     }
 
     const comments=await Comment.aggregatePaginate(allVideoComments,options);
@@ -151,7 +165,11 @@ const getTweetComments=asyncHandler(async (req,res)=>{
 
     const {page=1,limit=10}=req.query;
 
-    const alltweetedComments=await Comment.aggregate([
+    if(!isValidObjectId(tweetId)){
+        throw new ApiError(400,"Invalid tweet Id");
+    }
+
+    const alltweetedComments=Comment.aggregate([
         {
             $match:{
                 tweet:new mongoose.Types.ObjectId(tweetId)

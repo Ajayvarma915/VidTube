@@ -1,12 +1,17 @@
 import express from 'express'
 import cors from 'cors'
 import cookieParser from 'cookie-parser'
+import { errorHandler } from './middlewares/error.middlewares.js'
 
 const app=express();
 
+//behind a hosting provider's proxy, so req.protocol is https
+if(process.env.NODE_ENV==='production') app.set('trust proxy',1)
+
+const corsOrigin=process.env.CORS_ORIGIN
 app.use(
     cors({
-        origin: process.env.CORS_ORIGIN,
+        origin: corsOrigin?.includes(',') ? corsOrigin.split(',').map((o)=>o.trim()) : corsOrigin,
         credentials:true
     })
 )
@@ -14,8 +19,10 @@ app.use(
 //common middleware
 app.use(express.json({limit:"16kb"}))
 app.use(express.urlencoded({extended:true,limit:"16kb"}))
-app.use(express.static("public"))
 app.use(cookieParser())
+//Express 5 leaves req.body undefined when a request has no body
+app.use((req,_,next)=>{ req.body??={}; next() })
+
 //import routes
 import healthCheckRouter from './routes/healthcheck.routes.js';
 import userRouter from './routes/user.routes.js'
@@ -36,5 +43,8 @@ app.use('/api/v1/tweets',tweetRouter);
 app.use('/api/v1/playlists',playlistRouter);
 app.use('/api/v1/subscriptions',subscriptionRouter);
 app.use('/api/v1/dashboard', dashboardRouter);
+
+//must be registered after the routes
+app.use(errorHandler)
 
 export {app};

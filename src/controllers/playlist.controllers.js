@@ -2,6 +2,7 @@ import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { Playlist } from "../models/playlist.models.js";
+import { Video } from "../models/video.models.js";
 import mongoose,{isValidObjectId} from "mongoose";
 
 const createPlaylist=asyncHandler(async (req,res)=>{
@@ -60,11 +61,11 @@ const updatePlaylist=asyncHandler(async (req,res)=>{
             }
         },
         {
-            new:true
+            returnDocument:'after'
         }
     )
 
-    return res.status(200).json(new ApiResponse(200,updatePlaylist,"Playlist updated successfully"))
+    return res.status(200).json(new ApiResponse(200,updatedPlaylist,"Playlist updated successfully"))
 })
 
 const deletePlaylist=asyncHandler(async (req,res)=>{
@@ -108,7 +109,7 @@ const removeVideoFromPlaylist=asyncHandler(async (req,res)=>{
         throw new ApiError(403,"you don't have permission to modify this playlist");
     }
 
-    const updatedPlaylist=await Playlist.findByIdAndDelete(
+    const updatedPlaylist=await Playlist.findByIdAndUpdate(
         playlistId,
         {
             $pull:{
@@ -116,7 +117,7 @@ const removeVideoFromPlaylist=asyncHandler(async (req,res)=>{
             }
         },
         {
-            new:true
+            returnDocument:'after'
         }
     )
 
@@ -190,15 +191,20 @@ const addVideoToPlaylist=asyncHandler(async (req,res)=>{
         throw new ApiError(403,"you don't have permission to edit the playlist");
     }
 
+    if(!(await Video.exists({_id:videoId}))){
+        throw new ApiError(404,"Video not found");
+    }
+
+    //$addToSet keeps the videos already there and never adds one twice
     const updatedPlaylist=await Playlist.findByIdAndUpdate(
         playlistId,
         {
-            $set:{
-                videos:videoId  
+            $addToSet:{
+                videos:videoId
             }
         },
         {
-            new:true
+            returnDocument:'after'
         }
     );
 

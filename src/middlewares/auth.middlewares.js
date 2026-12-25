@@ -1,8 +1,7 @@
 import jwt from 'jsonwebtoken'
-import { ApiError } from '../utils/ApiError'
-import { ApiResponse } from '../utils/ApiResponse'
-import { asyncHandler } from '../utils/asyncHandler'
-import { User } from '../models/user.models'
+import { ApiError } from '../utils/ApiError.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
+import { User } from '../models/user.models.js'
 
 export const verifyJwt=asyncHandler(async (req, _, next)=>{
     const token=req.cookies.accessToken || req.header("Authorization")?.replace("Bearer ","");
@@ -18,11 +17,11 @@ export const verifyJwt=asyncHandler(async (req, _, next)=>{
         if(!user){
             throw new ApiError(401,"Unauthorized");
         }
-        
+
         req.user=user;
 
         next();
     } catch (error) {
         throw new ApiError(401, "Unauthorized user || invalid access token");
-    }  
+    }
 })

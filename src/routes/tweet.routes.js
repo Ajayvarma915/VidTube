@@ -1,6 +1,6 @@
-import { verifyJwt } from "../middlewares/auth.middlewares";
+import { verifyJwt } from "../middlewares/auth.middlewares.js";
 import {Router} from 'express'
-import { createTweet,updateTweet,deleteTweet,getUserTweets } from "../controllers/tweet.controllers";
+import { createTweet,updateTweet,deleteTweet,getUserTweets } from "../controllers/tweet.controllers.js";
 
 const router=Router();
 router.use(verifyJwt);

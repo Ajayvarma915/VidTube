@@ -1,6 +1,6 @@
 import {Router} from 'express'
-import { verifyJwt } from '../middlewares/auth.middlewares'
-import { addVideoComment,addTweetComment,updateVideoComment,deleteComment,getTweetComments,getVideoComments } from '../controllers/comment.controllers'
+import { verifyJwt } from '../middlewares/auth.middlewares.js'
+import { addVideoComment,addTweetComment,updateVideoComment,deleteComment,getTweetComments,getVideoComments } from '../controllers/comment.controllers.js'
 
 const router=Router();
 

@@ -1,11 +1,7 @@
 import {v2 as cloudinary} from 'cloudinary'
 import fs from 'fs'
 //configure cloudinary
-import dotenv from 'dotenv'
-
-dotenv.config({
-    path:'./.env'
-})
+import 'dotenv/config'
 
 cloudinary.config({
     cloud_name:process.env.CLOUDINARY_NAME,
@@ -22,20 +18,21 @@ const uploadOnCloudinary= async(localFilePath)=>{
             }
         )
 
-        console.log('File uploaded on cloudinary. File src: ',uploadResult.url);
-        //once the file is uploaded to cloudinary, we will remove it from our server.
-        fs.unlinkSync(localFilePath);
+        console.log('File uploaded on cloudinary. File src: ',uploadResult.secure_url);
         return uploadResult;
     } catch (error) {
         console.log("Error on Cloudinary",error)
-        fs.unlinkSync(localFilePath);
         return null;
+    } finally {
+        //uploaded or not, the local copy is no longer needed
+        if(localFilePath) fs.rmSync(localFilePath,{force:true});
     }
 }
 
-const deleteFromCloudinary=async(publicId)=>{
+//videos must be deleted with resourceType "video", otherwise Cloudinary looks for an image
+const deleteFromCloudinary=async(publicId,resourceType='image')=>{
     try {
-        const result=await cloudinary.uploader.destroy(publicId);
+        await cloudinary.uploader.destroy(publicId,{resource_type:resourceType});
         console.log("deleted from cloudinary successfully public Id: ",publicId);
     } catch (error) {
         console.log('error deleting from cloudinary ',error);

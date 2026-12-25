@@ -33,7 +33,7 @@ const getChannelStats=asyncHandler(async (req,res)=>{
         Video.aggregate([
             {
                 $match:{
-                    owner:new mongoose.Types.ObjectId
+                    owner:new mongoose.Types.ObjectId(userId)
                 }
             },
             {
@@ -78,7 +78,7 @@ const getChannelStats=asyncHandler(async (req,res)=>{
 const getChannelVideos=asyncHandler(async (req,res)=>{
     const userId=req.user._id;
 
-    const videos=await Video.find({owner:userId}).sort({createAt:-1});
+    const videos=await Video.find({owner:userId}).sort({createdAt:-1});
 
     return res.status(200).json(new ApiResponse(200, videos,"Channel videos fetched successfully"));
 })

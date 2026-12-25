@@ -1,7 +1,7 @@
-import { asyncHandler } from "../utils/asyncHandler";
-import { ApiResponse } from "../utils/ApiResponse";
-import { ApiError } from "../utils/ApiError";
-import { Tweet } from "../models/tweet.models";
+import { asyncHandler } from "../utils/asyncHandler.js";
+import { ApiResponse } from "../utils/ApiResponse.js";
+import { ApiError } from "../utils/ApiError.js";
+import { Tweet } from "../models/tweet.models.js";
 import mongoose,{isValidObjectId} from "mongoose";
 
 const createTweet=asyncHandler(async(req,res)=>{
@@ -27,13 +27,17 @@ const updateTweet=asyncHandler(async(req,res)=>{
         throw new ApiError(400,"content is required");
     }
     
-    const tweet=Tweet.findById(tweetId);
+    if(!isValidObjectId(tweetId)){
+        throw new ApiError(400,"Invalid Tweet Id");
+    }
+
+    const tweet=await Tweet.findById(tweetId);
 
     if(!tweet){
         throw new ApiError(404,"Tweet Id not found");
     }
 
-    if(Tweet.owner.toString()!==req.user._id.toString()){
+    if(tweet.owner.toString()!==req.user._id.toString()){
         throw new ApiError(403,"You do not have permission to edit this tweet");
     }
 
@@ -45,7 +49,7 @@ const updateTweet=asyncHandler(async(req,res)=>{
             }
         },
         {
-            new:true    
+            returnDocument:'after'
         }
     );
 
@@ -54,6 +58,10 @@ const updateTweet=asyncHandler(async(req,res)=>{
 
 const deleteTweet=asyncHandler(async(req,res)=>{
     const {tweetId}=req.params;
+
+    if(!isValidObjectId(tweetId)){
+        throw new ApiError(400,"Invalid Tweet Id");
+    }
 
     const tweet=await Tweet.findById(tweetId);
 
@@ -64,6 +72,8 @@ const deleteTweet=asyncHandler(async(req,res)=>{
     if(tweet.owner.toString()!==req.user._id.toString()){
         throw new ApiError(403,"You do not have permission to delete this tweet");
     }
+
+    await Tweet.findByIdAndDelete(tweetId);
 
     return res.status(200).json(new ApiResponse(200,{},"Tweet deleted successfully"));
 })
@@ -103,7 +113,7 @@ const getUserTweets=asyncHandler(async(req,res)=>{
         },
         {
             $sort:{
-                createAt:-1
+                createdAt:-1
             }
         }
     ]);

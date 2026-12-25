@@ -1,13 +1,8 @@
-import { Router } from "express";
+import 'dotenv/config'   // must stay first, so every other file sees the .env values
 import { app } from "./app.js";
-import dotenv from 'dotenv';
-import mongoose from 'mongoose'
-import connectDB
- from "./db/index.js";
-dotenv.config({
-    path:'./.env'
-})
-let port=process.env.port || 8000
+import connectDB from "./db/index.js";
+
+const port=process.env.PORT || process.env.port || 8000
 
 connectDB()
 .then(()=>{
@@ -17,4 +12,5 @@ connectDB()
 })
 .catch((err)=>{
     console.log("MongoDB connection error. ",err);
+    process.exit(1);
 })
